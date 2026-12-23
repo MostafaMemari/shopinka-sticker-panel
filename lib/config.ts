@@ -12,7 +12,7 @@ export const FONTS = [
   { id: "shabnam", label: "شبنم", file: "Shabnam" },
 ] as const;
 
-export const FONT_BASE = "https://shopinka.s3.ir-central1.arvanstorage.ir/font%2F";
+export const FONT_BASE = "/fonts/";
 
 // رنگ ها با نام و کد دقیق اسکریپت فروشگاه
 export const COLORS = [
