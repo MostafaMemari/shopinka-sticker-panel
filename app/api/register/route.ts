@@ -34,12 +34,12 @@ async function handle(req: Request) {
   const images: { src: string; alt: string }[] = [];
   for (const f of fonts) {
     const file = form.get(`image-${f.id}`) as File;
-    const key = `products/${slug}-${f.id}.jpg`;
+    const key = `products/${slug}-${f.id}.webp`;
     await s3.send(new PutObjectCommand({
       Bucket: process.env.ARVAN_BUCKET || "shopinka",
       Key: key,
       Body: Buffer.from(await file.arrayBuffer()),
-      ContentType: "image/jpeg",
+      ContentType: "image/webp",
       ACL: "public-read",
     }));
     images.push({

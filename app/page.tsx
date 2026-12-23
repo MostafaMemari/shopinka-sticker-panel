@@ -17,14 +17,6 @@ async function drawImage(text: string, fontKey: string, label: string): Promise<
   const x = c.getContext("2d")!;
   x.fillStyle = "#ffffff"; x.fillRect(0, 0, 800, 800);
 
-  const logo = new Image();
-  logo.crossOrigin = "anonymous";
-  logo.src = "/watermark.png";
-  await new Promise((r) => { logo.onload = r; logo.onerror = r; });
-  x.globalAlpha = 0.08;
-  x.drawImage(logo, 60, 20, 680, 680);
-  x.globalAlpha = 1;
-
   // برچسب اسم فونت بالا
   x.font = "24px Shabnam";
   const lt = `فونت ${label}`;
@@ -45,18 +37,23 @@ async function drawImage(text: string, fontKey: string, label: string): Promise<
   x.fillStyle = "#141414";
   x.fillText(text, 400, 400);
 
-  // ردیف پایین: آیکن و اسم و آدرس سایت
-  x.globalAlpha = 0.55;
-  x.drawImage(logo, 400 - 190, 732, 42, 42);
-  x.globalAlpha = 1;
-  x.font = "23px Shabnam"; x.fillStyle = "#5a5a60"; x.textAlign = "right";
-  x.fillText("فروشگاه اینترنتی شاپینکا", 400 + 60, 754);
+  // ردیف پایین: فقط اسم و آدرس سایت، بدون واترمارک، وسط چین
+  const shopName = "فروشگاه اینترنتی شاپینکا";
+  const shopUrl = "shopinka.ir";
+  x.font = "23px Shabnam";
+  const nameW = x.measureText(shopName).width;
+  x.font = "21px Shabnam";
+  const urlW = x.measureText(shopUrl).width;
+  const footerW = nameW + 28 + urlW;
+  const footerX = 400 - footerW / 2;
+  x.font = "23px Shabnam"; x.fillStyle = "#5a5a60"; x.textAlign = "left";
+  x.fillText(shopName, footerX, 754);
   x.fillStyle = "#b41e28";
-  x.beginPath(); x.arc(400 + 78, 754, 3, 0, Math.PI * 2); x.fill();
-  x.font = "21px Shabnam"; x.fillStyle = "#96969c"; x.textAlign = "left";
-  x.fillText("shopinka.ir", 400 + 92, 754);
+  x.beginPath(); x.arc(footerX + nameW + 14, 754, 3, 0, Math.PI * 2); x.fill();
+  x.font = "21px Shabnam"; x.fillStyle = "#96969c";
+  x.fillText(shopUrl, footerX + nameW + 28, 754);
 
-  const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), "image/jpeg", 0.92));
+  const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), "image/webp", 0.92));
   return { blob, aspect };
 }
 
@@ -102,7 +99,7 @@ export default function Home() {
     form.set("password", password);
     const chosen = fonts.filter((f) => f.selected);
     form.set("fonts", JSON.stringify(chosen.map((f) => ({ id: f.id, label: f.label, aspect: f.aspect, sizes: f.sizes }))));
-    for (const f of chosen) form.set(`image-${f.id}`, blobs.current[f.id], `${f.id}.jpg`);
+    for (const f of chosen) form.set(`image-${f.id}`, blobs.current[f.id], `${f.id}.webp`);
     const res = await fetch("/api/register", { method: "POST", body: form });
     const data = await res.json();
     setStatus(data.ok ? `ثبت شد. شناسه محصول: ${data.product_uuid} و ${data.inventories} موجودی ساخته شد.` : `خطا: ${data.error}`);
