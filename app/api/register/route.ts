@@ -13,6 +13,9 @@ async function shop(path: string, method: string, body?: unknown) {
 }
 
 export async function POST(req: Request) {
+  try { return await handle(req); } catch (e) { return Response.json({ ok: false, error: String(e) }, { status: 500 }); }
+}
+async function handle(req: Request) {
   const form = await req.formData();
   if (form.get("password") !== process.env.PANEL_PASSWORD) {
     return Response.json({ ok: false, error: "رمز پنل اشتباه است" }, { status: 401 });
@@ -24,7 +27,7 @@ export async function POST(req: Request) {
   const s3 = new S3Client({
     region: "ir-central1",
     endpoint: "https://s3.ir-central1.arvanstorage.ir",
-    credentials: { accessKeyId: process.env.ARVAN_ACCESS_KEY!, secretAccessKey: process.env.ARVAN_SECRET_KEY! },
+    credentials: { accessKeyId: (process.env.ARVAN_ACCESS_KEY || "").trim(), secretAccessKey: (process.env.ARVAN_SECRET_KEY || "").trim() },
   });
 
   const slug = text.replace(/\s+/g, "-");
