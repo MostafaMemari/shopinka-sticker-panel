@@ -97,6 +97,9 @@ export default function Home() {
     setStatus(data.ok ? `ثبت شد. شناسه محصول: ${data.product_uuid} و ${data.inventories} موجودی ساخته شد.` : `خطا: ${data.error}`);
   }
 
+  const toggle = (id: string) => setFonts(fonts.map((f) => f.id === id ? { ...f, selected: !f.selected } : f));
+  const busy = status.startsWith("در حال");
+
   return (
     <main dir="rtl" className="wrap">
       <style>{css}</style>
@@ -112,46 +115,40 @@ export default function Home() {
         <label className="label">متن نوشته</label>
         <div className="row">
           <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="مثلا همون سفید معروف" />
-          <button className="btn primary" onClick={preview}>پیش نمایش</button>
+          <button className="btn primary" onClick={renderAll}>پیش نمایش</button>
         </div>
         <div className="row" style={{ marginTop: 12 }}>
           <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="رمز پنل" style={{ maxWidth: 220 }} />
-          <span className="hint">ترکیب های فعال: سفید براق، مشکی براق، مشکی مات</span>
+          <span className="hint">ترکیب های فعال: {VARIANTS.filter((v) => v.active).map((v) => `${v.color} ${v.finish}`).join("، ")}</span>
         </div>
       </section>
 
-      {items.length > 0 && (
-        <section className="grid">
-          {items.map((it) => (
-            <article key={it.font.id} className={"font-card" + (selected[it.font.id] ? " on" : "")} onClick={() => setSelected({ ...selected, [it.font.id]: !selected[it.font.id] })}>
-              <div className="font-head">
-                <strong>فونت {it.font.label}</strong>
-                <span className="check">{selected[it.font.id] ? "✓" : ""}</span>
-              </div>
-              <img src={it.image} alt={it.font.label} />
-              <div className="meta">
-                <span>{it.dims[0].label}</span>
-                <span>{it.dims[1].label}</span>
-              </div>
-              <div className="prices">
-                <span>{it.prices[0].toLocaleString("fa-IR")} تومان</span>
-                <span>{it.prices[1].toLocaleString("fa-IR")} تومان</span>
-              </div>
-            </article>
-          ))}
-        </section>
-      )}
+      <section className="grid">
+        {fonts.map((f) => (
+          <article key={f.id} className={"font-card" + (f.selected ? " on" : "")} onClick={() => toggle(f.id)}>
+            <div className="font-head">
+              <strong>فونت {f.label}</strong>
+              <span className="check">{f.selected ? "✓" : ""}</span>
+            </div>
+            {previews[f.id] ? <img src={previews[f.id]} alt={f.label} /> : <div className="skeleton" />}
+            <div className="meta">
+              {SIZES_CM.map((len) => <span key={len}>{len} * {Math.round(len / f.aspect)} سانتی متر</span>)}
+            </div>
+            <div className="prices">
+              {SIZES_CM.map((len) => <span key={len}>{priceFor(len, f.aspect).toLocaleString("fa-IR")} تومان</span>)}
+            </div>
+          </article>
+        ))}
+      </section>
 
-      {items.length > 0 && (
-        <div className="actionbar">
-          <span>{Object.values(selected).filter(Boolean).length} فونت انتخاب شده</span>
-          <button className="btn primary big" onClick={register} disabled={busy}>
-            {busy ? "در حال ثبت محصول..." : "ثبت محصول در سایت"}
-          </button>
-        </div>
-      )}
+      <div className="actionbar">
+        <span>{fonts.filter((f) => f.selected).length} فونت انتخاب شده</span>
+        <button className="btn primary big" onClick={register} disabled={busy}>
+          {busy ? "در حال ثبت محصول..." : "ثبت محصول در سایت"}
+        </button>
+      </div>
 
-      {msg && <div className="toast">{msg}</div>}
+      {status && !busy && <div className="toast">{status}</div>}
     </main>
   );
 }
