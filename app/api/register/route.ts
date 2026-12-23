@@ -54,9 +54,9 @@ export async function POST(req: Request) {
     attrs: ATTRS,
     images,
     price_model: [
+      { type: "color", name: "رنگ", active: "true" },
       { type: "text", name: "فونت", active: "true" },
       { type: "text", name: "سایز", active: "true" },
-      { type: "color", name: "رنگ", active: "true" },
       { type: "text", name: "جنس", active: "true" },
     ],
     status: "draft",
@@ -67,7 +67,7 @@ export async function POST(req: Request) {
   const det = await shop(`/products/show/${uuid}?user_id=1`, "GET");
   const ids: Record<string, string> = {};
   for (const [k, v] of Object.entries(det.response.variables as Record<string, { name: string }>)) ids[v.name] = k;
-  const order = ["فونت", "سایز", "رنگ", "جنس"];
+  const order = ["رنگ", "فونت", "سایز", "جنس"];
   let count = 0;
   for (const f of fonts) {
     for (const size of SIZES_CM) {
