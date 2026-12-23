@@ -38,8 +38,8 @@ async function drawImage(text: string, fontFile: string, label: string): Promise
   let size = 200;
   x.font = `${size}px ${fontFile}`;
   let w = x.measureText(text).width;
-  const aspect = w / (size * 0.55);
-  const scale = Math.min(700 / w, 460 / (size * 0.55));
+  const m = x.measureText(text); const th = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || size * 0.55; const aspect = w / th;
+  const scale = Math.min(700 / w, 460 / th);
   size = Math.floor(size * scale);
   x.font = `${size}px ${fontFile}`;
   x.fillStyle = "#141414";
@@ -98,9 +98,9 @@ export default function Home() {
   }
 
   return (
-    <main dir="rtl" style={{ fontFamily: "Shabnam, Tahoma", maxWidth: 1100, margin: "0 auto", padding: 24 }}>
+    <main dir="rtl" style={{ fontFamily: "Shabnam, Tahoma", maxWidth: 1100, margin: "0 auto", padding: 24, background: "#fafafa", minHeight: "100vh" }}>
       <style>{FONTS.map((f) => `@font-face{font-family:${f.file};src:url(${FONT_BASE}${f.file}.woff2)}`).join("")}</style>
-      <h1>پنل برچسب شاپینکا</h1>
+      <h1 style={{ color: "#b41e28", marginBottom: 4 }}>پنل برچسب شاپینکا</h1><p style={{ color: "#666", marginTop: 0 }}>متن نوشته را بنویسید، فونت ها را انتخاب کنید و محصول را در سایت ثبت کنید.</p>
       <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
         <input value={text} onChange={(e) => setText(e.target.value)} style={{ flex: 1, padding: 10, fontSize: 18 }} placeholder="متن نوشته پشت ماشین" />
         <button onClick={renderAll} style={{ padding: "10px 20px" }}>پیش نمایش</button>
