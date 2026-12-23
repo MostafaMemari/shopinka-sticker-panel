@@ -2,10 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import { FONTS, FONT_BASE, VARIANTS, SIZES_CM, priceFor } from "../lib/config";
 
-type FontState = { id: string; label: string; aspect: number; selected: boolean };
+type FontState = { id: string; label: string; aspect: number; selected: boolean; sizes: number[]; key: string };
 
-async function drawImage(text: string, fontFile: string, label: string): Promise<{ blob: Blob; aspect: number }> {
-  const font = new FontFace(fontFile, `url(${FONT_BASE}${fontFile}.woff2)`);
+async function drawImage(text: string, fontKey: string, label: string): Promise<{ blob: Blob; aspect: number }> {
+  const font = new FontFace(fontKey, `url(/api/font?key=${encodeURIComponent(fontKey)})`);
   await font.load();
   document.fonts.add(font);
   const shabnam = new FontFace("Shabnam", `url(${FONT_BASE}Shabnam.woff2)`);
@@ -36,12 +36,12 @@ async function drawImage(text: string, fontFile: string, label: string): Promise
 
   // نوشته اصلی
   let size = 200;
-  x.font = `${size}px ${fontFile}`;
+  x.font = `${size}px ${fontKey}`;
   let w = x.measureText(text).width;
   const m = x.measureText(text); const th = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || size * 0.55; const aspect = w / th;
   const scale = Math.min(700 / w, 460 / th);
   size = Math.floor(size * scale);
-  x.font = `${size}px ${fontFile}`;
+  x.font = `${size}px ${fontKey}`;
   x.fillStyle = "#141414";
   x.fillText(text, 400, 400);
 
@@ -62,17 +62,21 @@ async function drawImage(text: string, fontFile: string, label: string): Promise
 
 export default function Home() {
   const [text, setText] = useState("همون سفید معروف");
-  const [fonts, setFonts] = useState<FontState[]>(FONTS.map((f) => ({ id: f.id, label: f.label, aspect: 4, selected: true })));
+  const [fonts, setFonts] = useState<FontState[]>([]);
+  const [tab, setTab] = useState<"studio" | "admin">("studio");
+  const [admin, setAdmin] = useState<any>(null);
+  const [newLabel, setNewLabel] = useState("");
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [password, setPassword] = useState("");
   const [status, setStatus] = useState("");
   const blobs = useRef<Record<string, Blob>>({});
 
-  async function renderAll() {
+  async function renderAll(list?: FontState[]) {
+    const src = list || fonts;
     const next: Record<string, string> = {};
-    const updated = [...fonts];
-    for (const f of FONTS) {
-      const { blob, aspect } = await drawImage(text, f.file, f.label);
+    const updated = [...src];
+    for (const f of src) {
+      const { blob, aspect } = await drawImage(text, f.key, f.label);
       blobs.current[f.id] = blob;
       next[f.id] = URL.createObjectURL(blob);
       const i = updated.findIndex((u) => u.id === f.id);
@@ -82,7 +86,14 @@ export default function Home() {
     setPreviews(next);
   }
 
-  useEffect(() => { renderAll(); }, []);
+  async function loadAdmin() {
+    const r = await fetch("/api/admin"); const d = await r.json(); setAdmin(d); return d;
+  }
+  useEffect(() => { (async () => {
+    const d = await loadAdmin();
+    const list: FontState[] = (d.fonts || []).filter((f: any) => !f.hidden).map((f: any) => ({ id: f.file, label: f.label, aspect: 4, selected: true, sizes: [20, 30], key: f.key }));
+    setFonts(list); renderAll(list);
+  })(); }, []);
 
   async function register() {
     setStatus("در حال ثبت محصول...");
@@ -90,13 +101,28 @@ export default function Home() {
     form.set("text", text);
     form.set("password", password);
     const chosen = fonts.filter((f) => f.selected);
-    form.set("fonts", JSON.stringify(chosen.map((f) => ({ id: f.id, label: f.label, aspect: f.aspect }))));
+    form.set("fonts", JSON.stringify(chosen.map((f) => ({ id: f.id, label: f.label, aspect: f.aspect, sizes: f.sizes }))));
     for (const f of chosen) form.set(`image-${f.id}`, blobs.current[f.id], `${f.id}.jpg`);
     const res = await fetch("/api/register", { method: "POST", body: form });
     const data = await res.json();
     setStatus(data.ok ? `ثبت شد. شناسه محصول: ${data.product_uuid} و ${data.inventories} موجودی ساخته شد.` : `خطا: ${data.error}`);
   }
 
+  async function adminAction(fields: Record<string, string>) {
+    const form = new FormData(); form.set("password", password);
+    for (const [k, v] of Object.entries(fields)) form.set(k, v);
+    const r = await fetch("/api/admin", { method: "POST", body: form }); const d = await r.json();
+    setStatus(d.ok ? "انجام شد. برای اعمال روی پیش نمایش صفحه را رفرش کنید." : `خطا: ${d.error}`);
+    loadAdmin();
+  }
+  async function uploadFont(file?: File) {
+    if (!file) return;
+    const form = new FormData(); form.set("password", password); form.set("action", "upload-font");
+    form.set("label", newLabel); form.set("file", file);
+    const r = await fetch("/api/admin", { method: "POST", body: form }); const d = await r.json();
+    setStatus(d.ok ? "فونت آپلود شد. صفحه را رفرش کنید تا در پیش نمایش بیاید." : `خطا: ${d.error}`);
+    loadAdmin();
+  }
   const toggle = (id: string) => setFonts(fonts.map((f) => f.id === id ? { ...f, selected: !f.selected } : f));
   const busy = status.startsWith("در حال");
 
@@ -111,6 +137,43 @@ export default function Home() {
         <span className="badge">shopinka.ir</span>
       </header>
 
+      <nav className="tabs">
+        <button className={tab === "studio" ? "on" : ""} onClick={() => setTab("studio")}>ثبت محصول</button>
+        <button className={tab === "admin" ? "on" : ""} onClick={() => { setTab("admin"); loadAdmin(); }}>مدیریت فونت و عکس</button>
+      </nav>
+
+      {tab === "admin" && (
+        <section className="card">
+          <label className="label">فونت های داخل باکت ({admin?.fonts?.length ?? 0})</label>
+          <div className="admin-list">
+            {(admin?.fonts || []).map((f: any) => (
+              <div key={f.key} className="admin-row">
+                <span>{f.label} <small dir="ltr">{f.key}</small>{f.hidden ? " (مخفی)" : ""}</span>
+                <span className="admin-btns">
+                  <button onClick={() => adminAction({ action: "toggle-hide", file: f.file })}>{f.hidden ? "نمایش" : "مخفی کن"}</button>
+                  <button className="danger" onClick={() => { if (confirm(`فونت ${f.label} از باکت حذف شود؟`)) adminAction({ action: "delete", key: f.key }); }}>حذف از باکت</button>
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="row" style={{ marginTop: 16 }}>
+            <input className="input" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="نام فارسی فونت جدید" style={{ maxWidth: 220 }} />
+            <input type="file" accept=".woff2,.woff,.ttf,.otf" onChange={(e) => uploadFont(e.target.files?.[0])} />
+          </div>
+          <label className="label" style={{ marginTop: 26 }}>عکس های محصول داخل باکت ({admin?.images?.length ?? 0})</label>
+          <div className="img-grid">
+            {(admin?.images || []).map((im: any) => (
+              <figure key={im.key}>
+                <img src={im.url} alt={im.key} loading="lazy" />
+                <figcaption dir="ltr">{im.key}</figcaption>
+                <button className="danger" onClick={() => { if (confirm("این عکس از باکت حذف شود؟")) adminAction({ action: "delete", key: im.key }); }}>حذف عکس</button>
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {tab === "studio" && (<>
       <section className="card">
         <label className="label">متن نوشته</label>
         <div className="row">
@@ -131,16 +194,21 @@ export default function Home() {
               <span className="check">{f.selected ? "✓" : ""}</span>
             </div>
             {previews[f.id] ? <img src={previews[f.id]} alt={f.label} /> : <div className="skeleton" />}
-            <div className="meta">
-              {SIZES_CM.map((len) => <span key={len}>{len} * {Math.round(len / f.aspect)} سانتی متر</span>)}
-            </div>
-            <div className="prices">
-              {SIZES_CM.map((len) => <span key={len}>{priceFor(len, f.aspect).toLocaleString("fa-IR")} تومان</span>)}
+            <div className="sizes" onClick={(e) => e.stopPropagation()}>
+              {SIZES_CM.map((len) => (
+                <button key={len} className={"chip" + (f.sizes.includes(len) ? " on" : "")}
+                  onClick={() => setFonts(fonts.map((x) => x.id === f.id ? { ...x, sizes: x.sizes.includes(len) ? x.sizes.filter((v) => v !== len) : [...x.sizes, len].sort() } : x))}>
+                  {len} * {Math.round(len / f.aspect)} سانتی متر
+                  <b>{priceFor(len, f.aspect).toLocaleString("fa-IR")} تومان</b>
+                </button>
+              ))}
             </div>
           </article>
         ))}
       </section>
 
+      </>)}
+      {tab === "studio" && (
       <div className="actionbar">
         <span>{fonts.filter((f) => f.selected).length} فونت انتخاب شده</span>
         <button className="btn primary big" onClick={register} disabled={busy}>
@@ -148,6 +216,7 @@ export default function Home() {
         </button>
       </div>
 
+      )}
       {status && !busy && <div className="toast">{status}</div>}
     </main>
   );
@@ -184,5 +253,23 @@ const css = `
   .prices { color: #111827; font-weight: 700; font-size: 14px; }
   .actionbar { position: fixed; bottom: 18px; right: 50%; transform: translateX(50%); width: min(720px, calc(100% - 32px)); background: rgba(17,24,39,.94); color: #fff; border-radius: 20px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 14px; box-shadow: 0 20px 44px rgba(0,0,0,.3); backdrop-filter: blur(8px); }
   .toast { margin-top: 20px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; border-radius: 14px; padding: 14px 18px; font-size: 15px; word-break: break-all; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+  .tabs button { border: 1.5px solid #e5e7eb; background: #fff; padding: 10px 22px; border-radius: 999px; font-family: inherit; font-weight: 700; cursor: pointer; }
+  .tabs button.on { background: #111827; color: #fff; border-color: #111827; }
+  .sizes { display: flex; gap: 8px; margin-top: 12px; }
+  .chip { flex: 1; border: 1.5px solid #e5e7eb; background: #fafafa; border-radius: 12px; padding: 9px 6px; font-family: inherit; font-size: 13px; cursor: pointer; color: #9ca3af; display: flex; flex-direction: column; gap: 3px; }
+  .chip b { font-size: 14px; }
+  .chip.on { border-color: #e11d2e; background: #fff1f2; color: #111827; }
+  .admin-list { display: flex; flex-direction: column; gap: 8px; }
+  .admin-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid #ececf1; border-radius: 14px; padding: 12px 16px; flex-wrap: wrap; }
+  .admin-row small { color: #9ca3af; }
+  .admin-btns { display: flex; gap: 8px; }
+  .admin-btns button, .img-grid button { border: 1.5px solid #e5e7eb; background: #fff; border-radius: 10px; padding: 7px 14px; font-family: inherit; cursor: pointer; font-weight: 600; }
+  button.danger { color: #b41e28; border-color: #fecdd3; }
+  .img-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; }
+  .img-grid figure { margin: 0; border: 1px solid #ececf1; border-radius: 14px; padding: 10px; text-align: center; }
+  .img-grid img { width: 100%; border-radius: 10px; }
+  .img-grid figcaption { font-size: 11px; color: #9ca3af; word-break: break-all; margin: 8px 0; }
+  .skeleton { aspect-ratio: 1; background: #f3f4f6; border-radius: 14px; }
   @media (max-width: 640px) { .hero h1 { font-size: 24px; } .badge { display: none; } }
 `;
