@@ -21,7 +21,7 @@ async function handle(req: Request) {
     return Response.json({ ok: false, error: "رمز پنل اشتباه است" }, { status: 401 });
   }
   const text = String(form.get("text") || "").trim();
-  const fonts = JSON.parse(String(form.get("fonts") || "[]")) as { id: string; label: string; aspect: number }[];
+  const fonts = JSON.parse(String(form.get("fonts") || "[]")) as { id: string; label: string; aspect: number; sizes?: number[] }[];
   if (!text || !fonts.length) return Response.json({ ok: false, error: "متن یا فونت انتخاب نشده" }, { status: 400 });
 
   const s3 = new S3Client({
@@ -73,7 +73,7 @@ async function handle(req: Request) {
   const order = ["رنگ", "فونت", "سایز", "جنس"];
   let count = 0;
   for (const f of fonts) {
-    for (const size of SIZES_CM) {
+    for (const size of (f.sizes?.length ? f.sizes : SIZES_CM)) {
       for (const variant of VARIANTS.filter((v) => v.active)) {
         const height = Math.round(size / f.aspect);
         const values: Record<string, unknown> = {
