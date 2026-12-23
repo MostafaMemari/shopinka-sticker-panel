@@ -98,31 +98,94 @@ export default function Home() {
   }
 
   return (
-    <main dir="rtl" style={{ fontFamily: "Shabnam, Tahoma", maxWidth: 1100, margin: "0 auto", padding: 24, background: "#fafafa", minHeight: "100vh" }}>
-      <style>{FONTS.map((f) => `@font-face{font-family:${f.file};src:url(${FONT_BASE}${f.file}.woff2)}`).join("")}</style>
-      <h1 style={{ color: "#b41e28", marginBottom: 4 }}>پنل برچسب شاپینکا</h1><p style={{ color: "#666", marginTop: 0 }}>متن نوشته را بنویسید، فونت ها را انتخاب کنید و محصول را در سایت ثبت کنید.</p>
-      <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-        <input value={text} onChange={(e) => setText(e.target.value)} style={{ flex: 1, padding: 10, fontSize: 18 }} placeholder="متن نوشته پشت ماشین" />
-        <button onClick={renderAll} style={{ padding: "10px 20px" }}>پیش نمایش</button>
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(240px,1fr))", gap: 16 }}>
-        {fonts.map((f) => (
-          <label key={f.id} style={{ border: f.selected ? "2px solid #b41e28" : "1px solid #ddd", borderRadius: 12, padding: 8, cursor: "pointer" }}>
-            {previews[f.id] && <img src={previews[f.id]} alt={f.label} style={{ width: "100%", borderRadius: 8 }} />}
-            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}>
-              <span><input type="checkbox" checked={f.selected} onChange={(e) => setFonts(fonts.map((u) => u.id === f.id ? { ...u, selected: e.target.checked } : u))} /> فونت {f.label}</span>
-              <span>{SIZES_CM.map((s) => `${s} * ${Math.round(s / f.aspect)}`).join(" و ")} سانتی متر</span>
-            </div>
-            <div style={{ color: "#666", fontSize: 13 }}>{SIZES_CM.map((s) => priceFor(s, f.aspect).toLocaleString("fa-IR")).join(" و ")} تومان</div>
-          </label>
-        ))}
-      </div>
-      <div style={{ display: "flex", gap: 8, marginTop: 20 }}>
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="رمز پنل" style={{ padding: 10 }} />
-        <button onClick={register} style={{ padding: "10px 24px", background: "#b41e28", color: "#fff", border: 0, borderRadius: 8 }}>ثبت محصول در سایت</button>
-      </div>
-      {status && <p>{status}</p>}
-      <p style={{ color: "#888", fontSize: 13 }}>ترکیب های فعال: {VARIANTS.filter((v) => v.active).map((v) => `${v.color} ${v.finish}`).join("، ")}</p>
+    <main dir="rtl" className="wrap">
+      <style>{css}</style>
+      <header className="hero">
+        <div>
+          <h1>پنل برچسب شاپینکا</h1>
+          <p>متن نوشته را بنویسید، فونت ها را انتخاب کنید و محصول آماده فروش را در سایت ثبت کنید.</p>
+        </div>
+        <span className="badge">shopinka.ir</span>
+      </header>
+
+      <section className="card">
+        <label className="label">متن نوشته</label>
+        <div className="row">
+          <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="مثلا همون سفید معروف" />
+          <button className="btn primary" onClick={preview}>پیش نمایش</button>
+        </div>
+        <div className="row" style={{ marginTop: 12 }}>
+          <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="رمز پنل" style={{ maxWidth: 220 }} />
+          <span className="hint">ترکیب های فعال: سفید براق، مشکی براق، مشکی مات</span>
+        </div>
+      </section>
+
+      {items.length > 0 && (
+        <section className="grid">
+          {items.map((it) => (
+            <article key={it.font.id} className={"font-card" + (selected[it.font.id] ? " on" : "")} onClick={() => setSelected({ ...selected, [it.font.id]: !selected[it.font.id] })}>
+              <div className="font-head">
+                <strong>فونت {it.font.label}</strong>
+                <span className="check">{selected[it.font.id] ? "✓" : ""}</span>
+              </div>
+              <img src={it.image} alt={it.font.label} />
+              <div className="meta">
+                <span>{it.dims[0].label}</span>
+                <span>{it.dims[1].label}</span>
+              </div>
+              <div className="prices">
+                <span>{it.prices[0].toLocaleString("fa-IR")} تومان</span>
+                <span>{it.prices[1].toLocaleString("fa-IR")} تومان</span>
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
+
+      {items.length > 0 && (
+        <div className="actionbar">
+          <span>{Object.values(selected).filter(Boolean).length} فونت انتخاب شده</span>
+          <button className="btn primary big" onClick={register} disabled={busy}>
+            {busy ? "در حال ثبت محصول..." : "ثبت محصول در سایت"}
+          </button>
+        </div>
+      )}
+
+      {msg && <div className="toast">{msg}</div>}
     </main>
   );
 }
+
+const css = `
+  * { box-sizing: border-box; }
+  body { margin: 0; background: linear-gradient(160deg, #fff5f5 0%, #fafafa 40%, #f3f4f6 100%); }
+  .wrap { font-family: Shabnam, Tahoma, sans-serif; max-width: 1150px; margin: 0 auto; padding: 28px 20px 110px; color: #1f2430; }
+  .hero { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 22px; }
+  .hero h1 { margin: 0 0 6px; font-size: 30px; color: #b41e28; letter-spacing: -.5px; }
+  .hero p { margin: 0; color: #6b7280; font-size: 15px; }
+  .badge { background: #111827; color: #fff; padding: 6px 14px; border-radius: 999px; font-size: 13px; direction: ltr; }
+  .card { background: #fff; border: 1px solid #ececf1; border-radius: 20px; padding: 20px; box-shadow: 0 10px 30px rgba(16,24,40,.06); margin-bottom: 22px; }
+  .label { display: block; font-weight: 700; margin-bottom: 10px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .input { flex: 1; min-width: 220px; padding: 13px 16px; border: 1.5px solid #e5e7eb; border-radius: 14px; font-size: 16px; font-family: inherit; outline: none; transition: border-color .15s, box-shadow .15s; }
+  .input:focus { border-color: #e11d2e; box-shadow: 0 0 0 4px rgba(225,29,46,.12); }
+  .hint { color: #9ca3af; font-size: 13px; }
+  .btn { border: 0; cursor: pointer; font-family: inherit; font-weight: 700; border-radius: 14px; padding: 13px 26px; font-size: 15px; transition: transform .1s, box-shadow .15s, opacity .15s; }
+  .btn.primary { background: linear-gradient(135deg, #e11d2e, #b41e28); color: #fff; box-shadow: 0 8px 20px rgba(225,29,46,.3); }
+  .btn.primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 12px 26px rgba(225,29,46,.38); }
+  .btn:disabled { opacity: .55; cursor: wait; }
+  .btn.big { padding: 15px 34px; font-size: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+  .font-card { background: #fff; border: 2px solid #ececf1; border-radius: 20px; padding: 14px; cursor: pointer; transition: border-color .15s, transform .15s, box-shadow .15s; opacity: .55; }
+  .font-card:hover { transform: translateY(-3px); box-shadow: 0 16px 34px rgba(16,24,40,.1); }
+  .font-card.on { border-color: #e11d2e; opacity: 1; box-shadow: 0 12px 28px rgba(225,29,46,.14); }
+  .font-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .check { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #d1d5db; display: grid; place-items: center; color: #fff; font-size: 14px; font-weight: 800; }
+  .font-card.on .check { background: #e11d2e; border-color: #e11d2e; }
+  .font-card img { width: 100%; border-radius: 14px; display: block; background: #fff; }
+  .meta, .prices { display: flex; justify-content: space-between; margin-top: 10px; font-size: 13px; color: #6b7280; }
+  .prices { color: #111827; font-weight: 700; font-size: 14px; }
+  .actionbar { position: fixed; bottom: 18px; right: 50%; transform: translateX(50%); width: min(720px, calc(100% - 32px)); background: rgba(17,24,39,.94); color: #fff; border-radius: 20px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 14px; box-shadow: 0 20px 44px rgba(0,0,0,.3); backdrop-filter: blur(8px); }
+  .toast { margin-top: 20px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; border-radius: 14px; padding: 14px 18px; font-size: 15px; word-break: break-all; }
+  @media (max-width: 640px) { .hero h1 { font-size: 24px; } .badge { display: none; } }
+`;
