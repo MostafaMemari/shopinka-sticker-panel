@@ -69,6 +69,8 @@ export default function Home() {
   const blobs = useRef<Record<string, Blob>>({});
 
   async function renderAll(list?: FontState[]) {
+    setStatus("در حال ساخت پیش نمایش...");
+    try {
     const src = list || fonts;
     const next: Record<string, string> = {};
     const updated = [...src];
@@ -81,6 +83,8 @@ export default function Home() {
     }
     setFonts(updated);
     setPreviews(next);
+    setStatus("");
+    } catch (e) { setStatus("خطا در ساخت پیش نمایش: " + String(e)); }
   }
 
   async function loadAdmin() {

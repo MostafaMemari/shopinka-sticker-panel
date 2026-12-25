@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { VARIANTS, SIZES_CM, priceFor, ATTRS, COLORS } from "../../../lib/config";
 
 const SHOP = "https://shopinka.ir/api/v1";
@@ -64,6 +64,8 @@ async function handle(req: Request) {
     ],
     status: "draft",
   });
+  // سایت عکس ها را داخل مدیای خودش کپی می کند؛ نسخه باکت بعد از ثبت پاک می شود
+  if (created.success) for (const f of fonts) { try { await s3.send(new DeleteObjectCommand({ Bucket: process.env.ARVAN_BUCKET || "shopinka", Key: `products/${slug}-${f.id}.webp` })); } catch {} }
   if (!created.success) return Response.json({ ok: false, error: created.message || "ساخت محصول ناموفق بود" }, { status: 502 });
 
   const uuid = created.product_uuid;
