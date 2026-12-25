@@ -68,6 +68,7 @@ export default function Home() {
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [password, setPassword] = useState("");
   const [productUuid, setProductUuid] = useState("");
+  const [productInfo, setProductInfo] = useState("");
   const [status, setStatus] = useState("");
   const blobs = useRef<Record<string, Blob>>({});
 
@@ -95,7 +96,7 @@ export default function Home() {
   }
   useEffect(() => { (async () => {
     const d = await loadAdmin();
-    const list: FontState[] = (d.fonts || []).filter((f: any) => !f.hidden).map((f: any) => ({ id: f.file, label: f.label, aspect: 4, selected: true, sizes: [20, 30], key: f.key }));
+    const list: FontState[] = (d.fonts || []).filter((f: any) => !f.hidden).map((f: any) => ({ id: f.file, label: f.label, aspect: 4, selected: false, sizes: [], key: f.key }));
     setFonts(list); renderAll(list);
   })(); }, []);
 
@@ -112,6 +113,12 @@ export default function Home() {
     setStatus(data.ok ? `ثبت شد. شناسه محصول: ${data.product_uuid} و ${data.inventories} موجودی ساخته شد.` : `خطا: ${data.error}`);
   }
 
+  async function checkProduct() {
+    setProductInfo("در حال بررسی...");
+    const r = await fetch(`/api/product?uuid=${encodeURIComponent(productUuid.trim())}`);
+    const d = await r.json();
+    setProductInfo(d.ok ? `محصول پیدا شد: ${d.title} (${d.status === "publish" ? "منتشر شده" : "پیش نویس"}، ${d.images} عکس)` : "محصول پیدا نشد، شناسه را بررسی کنید.");
+  }
   async function addFont() {
     setStatus("در حال افزودن فونت به محصول...");
     const form = new FormData();
@@ -174,7 +181,7 @@ export default function Home() {
           </div>
           <div className="row" style={{ marginTop: 16 }}>
             <input className="input" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="نام فارسی فونت جدید" style={{ maxWidth: 220 }} />
-            <input type="file" accept=".woff2,.woff,.ttf,.otf" onChange={(e) => uploadFont(e.target.files?.[0])} />
+            <label className="btn primary" style={{ cursor: "pointer" }}>ثبت فونت جدید<input type="file" accept=".woff2,.woff,.ttf,.otf" style={{ display: "none" }} onChange={(e) => uploadFont(e.target.files?.[0])} /></label>
           </div>
           <label className="label" style={{ marginTop: 26 }}>عکس های محصول داخل باکت ({admin?.images?.length ?? 0})</label>
           <div className="img-grid">
@@ -205,7 +212,11 @@ export default function Home() {
       {tab === "addfont" && (
       <section className="card">
         <label className="label">شناسه محصول موجود</label>
-        <input className="input" value={productUuid} onChange={(e) => setProductUuid(e.target.value)} placeholder="مثلا p-12345678" dir="ltr" />
+        <div className="row">
+          <input className="input" value={productUuid} onChange={(e) => setProductUuid(e.target.value)} placeholder="مثلا p-12345678" dir="ltr" />
+          <button className="btn primary" onClick={checkProduct}>بررسی محصول</button>
+        </div>
+        {productInfo && <p className="hint">{productInfo}</p>}
         <p className="hint">نوشته را بالا بنویسید، پیش نمایش بگیرید، فونت های جدید را انتخاب کنید و دکمه افزودن را بزنید تا عکس و موجودی همان فونت ها به محصول اضافه شود.</p>
       </section>
       )}
