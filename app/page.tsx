@@ -175,7 +175,7 @@ export default function Home() {
         <label className="label">متن نوشته</label>
         <div className="row">
           <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="مثلا همون سفید معروف" />
-          <button className="btn primary" onClick={renderAll}>پیش نمایش</button>
+          <button className="btn primary" onClick={() => renderAll()}>پیش نمایش</button>
         </div>
         <div className="row" style={{ marginTop: 12 }}>
           <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="رمز پنل" style={{ maxWidth: 220 }} />
