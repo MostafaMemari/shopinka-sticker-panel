@@ -62,13 +62,18 @@ async function drawImage(text: string, fontKey: string, label: string): Promise<
 export default function Home() {
   const [text, setText] = useState("همون سفید معروف");
   const [fonts, setFonts] = useState<FontState[]>([]);
-  const [tab, setTab] = useState<"studio" | "admin" | "addfont">("studio");
+  const [tab, setTab] = useState<"studio" | "admin" | "addfont" | "design">("studio");
   const [admin, setAdmin] = useState<any>(null);
   const [newLabel, setNewLabel] = useState("");
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [password, setPassword] = useState("");
   const [productUuid, setProductUuid] = useState("");
   const [productInfo, setProductInfo] = useState("");
+  const [designTitle, setDesignTitle] = useState("");
+  const [designPreview, setDesignPreview] = useState("");
+  const [designAspect, setDesignAspect] = useState(1);
+  const [designSizes, setDesignSizes] = useState<number[]>([]);
+  const designBlob = useRef<Blob | null>(null);
   const [status, setStatus] = useState("");
   const blobs = useRef<Record<string, Blob>>({});
 
@@ -130,6 +135,44 @@ export default function Home() {
     const data = await res.json();
     setStatus(data.ok ? `فونت اضافه شد و ${data.inventories} موجودی ساخته شد.` : `خطا: ${data.error}`);
   }
+  async function onDesignFile(file?: File) {
+    if (!file) return;
+    const img = new Image();
+    img.src = URL.createObjectURL(file);
+    await img.decode();
+    const aspect = img.naturalWidth / img.naturalHeight;
+    setDesignAspect(aspect);
+    const c = document.createElement("canvas"); c.width = 800; c.height = 800;
+    const x = c.getContext("2d")!;
+    x.fillStyle = "#ffffff"; x.fillRect(0, 0, 800, 800);
+    const w = Math.min(620, 620 * aspect), h = w / aspect;
+    x.drawImage(img, (800 - w) / 2, Math.max(40, (700 - h) / 2), w, h);
+    const shabnam = new FontFace("Shabnam", `url(${FONT_BASE}Shabnam.woff2)`);
+    await shabnam.load(); document.fonts.add(shabnam);
+    const shopName = "فروشگاه اینترنتی شاپینکا", shopUrl = "shopinka.ir";
+    x.font = "23px Shabnam"; const nameW = x.measureText(shopName).width;
+    x.font = "21px Shabnam"; const urlW = x.measureText(shopUrl).width;
+    const fx = 400 - (urlW + 28 + nameW) / 2;
+    x.textAlign = "left"; x.textBaseline = "middle";
+    x.font = "21px Shabnam"; x.fillStyle = "#96969c"; x.fillText(shopUrl, fx, 754);
+    x.beginPath(); x.arc(fx + urlW + 14, 754, 3, 0, Math.PI * 2); x.fill();
+    x.font = "23px Shabnam"; x.fillStyle = "#5a5a60"; x.fillText(shopName, fx + urlW + 28, 754);
+    const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), "image/webp", 0.98));
+    designBlob.current = blob;
+    setDesignPreview(URL.createObjectURL(blob));
+  }
+  const designPrice = (w: number) => Math.round((170000 / 380) * w * Math.round(w / designAspect) / 5000) * 5000;
+  async function registerDesign() {
+    if (!designBlob.current) { setStatus("اول عکس طرح را انتخاب کنید."); return; }
+    setStatus("در حال ثبت محصول طرح...");
+    const form = new FormData();
+    form.set("password", password); form.set("title", designTitle.trim());
+    form.set("sizes", JSON.stringify(designSizes.map((w) => ({ w, h: Math.round(w / designAspect), price: designPrice(w) }))));
+    form.set("image", designBlob.current, "design.webp");
+    const res = await fetch("/api/design", { method: "POST", body: form });
+    const data = await res.json();
+    setStatus(data.ok ? `ثبت شد. شناسه محصول: ${data.product_uuid} و ${data.inventories} موجودی ساخته شد.` : `خطا: ${data.error}`);
+  }
   async function adminAction(fields: Record<string, string>) {
     const form = new FormData(); form.set("password", password);
     for (const [k, v] of Object.entries(fields)) form.set(k, v);
@@ -163,7 +206,31 @@ export default function Home() {
         <button className={tab === "studio" ? "on" : ""} onClick={() => setTab("studio")}>ثبت محصول</button>
         <button className={tab === "admin" ? "on" : ""} onClick={() => { setTab("admin"); loadAdmin(); }}>مدیریت فونت و عکس</button>
         <button className={tab === "addfont" ? "on" : ""} onClick={() => setTab("addfont")}>افزودن فونت به محصول</button>
+        <button className={tab === "design" ? "on" : ""} onClick={() => setTab("design")}>ثبت طرح</button>
       </nav>
+
+      {tab === "design" && (
+        <section className="card">
+          <label className="label">عکس طرح (PNG)</label>
+          <div className="row">
+            <label className="btn primary" style={{ cursor: "pointer" }}>انتخاب عکس طرح<input type="file" accept="image/png,image/webp,image/jpeg" style={{ display: "none" }} onChange={(e) => onDesignFile(e.target.files?.[0])} /></label>
+            <input className="input" value={designTitle} onChange={(e) => setDesignTitle(e.target.value)} placeholder="عنوان محصول، مثلا برچسب ماشین طرح ..." />
+            <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="رمز پنل" style={{ maxWidth: 220 }} />
+          </div>
+          {designPreview && <img src={designPreview} alt="پیش نمایش طرح" style={{ width: 360, maxWidth: "100%", marginTop: 16, borderRadius: 12 }} />}
+          {designPreview && (
+            <div className="sizes" style={{ marginTop: 16 }}>
+              {[15, 20, 25, 30].map((w) => (
+                <button key={w} className={"chip" + (designSizes.includes(w) ? " on" : "")} onClick={() => setDesignSizes(designSizes.includes(w) ? designSizes.filter((v) => v !== w) : [...designSizes, w].sort((a, b) => a - b))}>
+                  {w} * {Math.round(w / designAspect)} سانتی متر
+                  <b>{designPrice(w).toLocaleString("fa-IR")} تومان</b>
+                </button>
+              ))}
+            </div>
+          )}
+          <button className="btn primary big" style={{ marginTop: 16 }} onClick={registerDesign} disabled={busy}>ثبت محصول طرح در سایت</button>
+        </section>
+      )}
 
       {tab === "admin" && (
         <section className="card">
