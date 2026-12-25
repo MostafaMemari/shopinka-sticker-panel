@@ -5,7 +5,8 @@ import { FONTS, FONT_BASE, VARIANTS, SIZES_CM, priceFor } from "../lib/config";
 type FontState = { id: string; label: string; aspect: number; selected: boolean; sizes: number[]; key: string };
 
 async function drawImage(text: string, fontKey: string, label: string): Promise<{ blob: Blob; aspect: number }> {
-  const font = new FontFace(fontKey, `url(/api/font?key=${encodeURIComponent(fontKey)})`);
+  const family = fontKey.replace("font/","").replace(/\.[^.]+$/,"");
+  const font = new FontFace(family, `url(/api/font?key=${encodeURIComponent(fontKey)})`);
   await font.load();
   document.fonts.add(font);
   const shabnam = new FontFace("Shabnam", `url(${FONT_BASE}Shabnam.woff2)`);
@@ -28,12 +29,12 @@ async function drawImage(text: string, fontKey: string, label: string): Promise<
 
   // نوشته اصلی
   let size = 200;
-  x.font = `${size}px ${fontKey}`;
+  x.font = `${size}px "${family}"`;
   let w = x.measureText(text).width;
   const m = x.measureText(text); const th = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || size * 0.55; const aspect = w / th;
   const scale = Math.min(700 / w, 460 / th);
   size = Math.floor(size * scale);
-  x.font = `${size}px ${fontKey}`;
+  x.font = `${size}px "${family}"`;
   x.fillStyle = "#141414";
   x.fillText(text, 400, 400);
 
