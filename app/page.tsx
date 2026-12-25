@@ -45,14 +45,15 @@ async function drawImage(text: string, fontKey: string, label: string): Promise<
   const nameW = x.measureText(shopName).width;
   x.font = "21px Shabnam";
   const urlW = x.measureText(shopUrl).width;
-  const footerW = nameW + 28 + urlW;
+  const footerW = urlW + 28 + nameW;
   const footerX = 400 - footerW / 2;
-  x.font = "23px Shabnam"; x.fillStyle = "#5a5a60"; x.textAlign = "left";
-  x.fillText(shopName, footerX, 754);
-  x.fillStyle = "#b41e28";
-  x.beginPath(); x.arc(footerX + nameW + 14, 754, 3, 0, Math.PI * 2); x.fill();
+  x.textAlign = "left";
   x.font = "21px Shabnam"; x.fillStyle = "#96969c";
-  x.fillText(shopUrl, footerX + nameW + 28, 754);
+  x.fillText(shopUrl, footerX, 754);
+  x.fillStyle = "#96969c";
+  x.beginPath(); x.arc(footerX + urlW + 14, 754, 3, 0, Math.PI * 2); x.fill();
+  x.font = "23px Shabnam"; x.fillStyle = "#5a5a60";
+  x.fillText(shopName, footerX + urlW + 28, 754);
 
   const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), "image/webp", 0.92));
   return { blob, aspect };
