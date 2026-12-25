@@ -62,11 +62,12 @@ async function drawImage(text: string, fontKey: string, label: string): Promise<
 export default function Home() {
   const [text, setText] = useState("همون سفید معروف");
   const [fonts, setFonts] = useState<FontState[]>([]);
-  const [tab, setTab] = useState<"studio" | "admin">("studio");
+  const [tab, setTab] = useState<"studio" | "admin" | "addfont">("studio");
   const [admin, setAdmin] = useState<any>(null);
   const [newLabel, setNewLabel] = useState("");
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [password, setPassword] = useState("");
+  const [productUuid, setProductUuid] = useState("");
   const [status, setStatus] = useState("");
   const blobs = useRef<Record<string, Blob>>({});
 
@@ -111,6 +112,17 @@ export default function Home() {
     setStatus(data.ok ? `ثبت شد. شناسه محصول: ${data.product_uuid} و ${data.inventories} موجودی ساخته شد.` : `خطا: ${data.error}`);
   }
 
+  async function addFont() {
+    setStatus("در حال افزودن فونت به محصول...");
+    const form = new FormData();
+    form.set("text", text); form.set("password", password); form.set("uuid", productUuid.trim());
+    const chosen = fonts.filter((f) => f.selected);
+    form.set("fonts", JSON.stringify(chosen.map((f) => ({ id: f.id, label: f.label, aspect: f.aspect, sizes: f.sizes }))));
+    for (const f of chosen) form.set(`image-${f.id}`, blobs.current[f.id], `${f.id}.webp`);
+    const res = await fetch("/api/add-font", { method: "POST", body: form });
+    const data = await res.json();
+    setStatus(data.ok ? `فونت اضافه شد و ${data.inventories} موجودی ساخته شد.` : `خطا: ${data.error}`);
+  }
   async function adminAction(fields: Record<string, string>) {
     const form = new FormData(); form.set("password", password);
     for (const [k, v] of Object.entries(fields)) form.set(k, v);
@@ -143,6 +155,7 @@ export default function Home() {
       <nav className="tabs">
         <button className={tab === "studio" ? "on" : ""} onClick={() => setTab("studio")}>ثبت محصول</button>
         <button className={tab === "admin" ? "on" : ""} onClick={() => { setTab("admin"); loadAdmin(); }}>مدیریت فونت و عکس</button>
+        <button className={tab === "addfont" ? "on" : ""} onClick={() => setTab("addfont")}>افزودن فونت به محصول</button>
       </nav>
 
       {tab === "admin" && (
@@ -176,7 +189,7 @@ export default function Home() {
         </section>
       )}
 
-      {tab === "studio" && (<>
+      {(tab === "studio" || tab === "addfont") && (<>
       <section className="card">
         <label className="label">متن نوشته</label>
         <div className="row">
@@ -189,6 +202,13 @@ export default function Home() {
         </div>
       </section>
 
+      {tab === "addfont" && (
+      <section className="card">
+        <label className="label">شناسه محصول موجود</label>
+        <input className="input" value={productUuid} onChange={(e) => setProductUuid(e.target.value)} placeholder="مثلا p-12345678" dir="ltr" />
+        <p className="hint">نوشته را بالا بنویسید، پیش نمایش بگیرید، فونت های جدید را انتخاب کنید و دکمه افزودن را بزنید تا عکس و موجودی همان فونت ها به محصول اضافه شود.</p>
+      </section>
+      )}
       <section className="grid">
         {fonts.map((f) => (
           <article key={f.id} className={"font-card" + (f.selected ? " on" : "")} onClick={() => toggle(f.id)}>
@@ -211,11 +231,11 @@ export default function Home() {
       </section>
 
       </>)}
-      {tab === "studio" && (
+      {(tab === "studio" || tab === "addfont") && (
       <div className="actionbar">
         <span>{fonts.filter((f) => f.selected).length} فونت انتخاب شده</span>
-        <button className="btn primary big" onClick={register} disabled={busy}>
-          {busy ? "در حال ثبت محصول..." : "ثبت محصول در سایت"}
+        <button className="btn primary big" onClick={tab === "addfont" ? addFont : register} disabled={busy}>
+          {busy ? "در حال انجام..." : tab === "addfont" ? "افزودن فونت به محصول" : "ثبت محصول در سایت"}
         </button>
       </div>
 
